@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carnet d'anches</title>
+<meta name="claude:search" content="Prototype d'outil pour hautboïste qui suit la qualité de ses anches dans le temps. On y tient l'inventaire des anches et leur historique (montage, grattage, recoupe), on lance des sessions de test avec le contexte (salle, température, hygrométrie, forme), on mesure la justesse note par note et on note la dureté et le son. Chaque anche a une fiche avec courbe de justesse, verdict et pistes de retouche. Carnet de suivi, journal d'anches, outil d'aide à la décision.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#faf9f6,#141114);--ink:light-dark(#1d181c,#efe9ec);--mut:light-dark(#6c6268,#a89ea4);--card:light-dark(#ffffff,#201a1f);--line:light-dark(#e3dde0,#3a3238);--eb:#241b22;--cane:#e0ad3a;--lo:light-dark(#2563c9,#6f9ef0);--hi:light-dark(#c83a25,#f07a64);--ok:light-dark(#18885b,#4cc792);--warn:light-dark(#a8700a,#e8b450)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.05;margin:0;font-weight:800}
+h2{font-size:19px;margin:0 0 12px;font-weight:800}h3{font-size:16px;margin:16px 0 6px}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--cane);outline-offset:2px}
+input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]),select,textarea{min-height:44px;width:100%;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--eb);color:#f5eef2;position:sticky;top:0;z-index:5}
+.top .in{max-width:1240px;margin:0 auto;padding:10px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.top b{font-size:18px;display:block}.top #mode{font-size:13px;color:#cbbcc5}
+.top nav{margin-inline-start:auto;display:flex;gap:4px}
+.top nav a{color:#f5eef2;text-decoration:none;padding:10px 14px;border-radius:10px;font-weight:600}
+.top nav a.on{background:var(--cane);color:var(--eb)}
+</style>
+<header class="top"><div class="in">
+<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect x="17" y="22" width="6" height="16" rx="1" fill="#b9a7b1"/><rect x="16" y="28" width="8" height="10" rx="2" fill="#8a6a4a"/><path d="M17 22 L15.5 4 Q20 2 24.5 4 L23 22Z" fill="#e0ad3a"/><path d="M16.2 10 L23.8 10" stroke="#241b22" stroke-width="1"/></svg>
+<div><b>Carnet d'anches</b><span id="mode">Données sur cet appareil</span></div>
+<nav><a href="#anches" data-v="anches">Anches</a><a href="#session" data-v="session">Session</a><a href="#reglages" data-v="reglages">Réglages</a></nav>
+</div></header>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:20px 16px 60px}
+.bar{display:flex;flex-direction:column;gap:6px;margin-bottom:18px}
+.sub{color:var(--mut);margin:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.pri{background:var(--eb);color:#fff;border-color:var(--eb);font-weight:700}
+:root[data-theme=dark] .pri{background:var(--cane);color:var(--eb)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .pri{background:var(--cane);color:var(--eb)}}
+.seg.on{background:var(--cane);border-color:var(--cane);color:#241b22;font-weight:700}
+.lnk{border:0;background:none;padding:0;color:var(--mut);align-self:flex-start}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.card{display:flex;flex-direction:column;gap:10px;align-items:stretch;text-align:start;padding:14px;min-height:0;background:var(--card);border-radius:14px}
+.ch{display:flex;align-items:center;gap:10px}.num{font-size:26px;font-weight:800;line-height:1}
+.fil{width:16px;height:16px;border-radius:50%;border:1px solid var(--line);flex:none}
+.badge{margin-inline-start:auto;font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--line)}
+.badge.ok{background:var(--ok);color:#fff}.badge.hi{background:var(--hi);color:#fff}.badge.lo{background:var(--lo);color:#fff}.badge.warn{background:var(--warn);color:#fff}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:14px;padding:3px 9px;border-radius:8px;border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.chip b{margin-inline-end:4px}.chip.ok{color:var(--ok);border-color:var(--ok)}.chip.lo{color:var(--lo);border-color:var(--lo)}.chip.hi{color:var(--hi);border-color:var(--hi)}
+.meta{font-size:14px;color:var(--mut)}
+.empty{color:var(--mut);padding:30px 0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}.cols .panel{margin:0}.cols{margin-bottom:14px}
+.fh{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.fh .badge{margin:0}
+form.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+form.f .full{grid-column:1/-1}
+label.l{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut);font-weight:600}
+.sgs{display:flex;gap:6px;flex-wrap:wrap}
+.sg input{position:absolute;opacity:0;width:1px;height:1px}
+.sg span{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);font-weight:600;cursor:pointer}
+.sg input:checked+span{background:var(--cane);border-color:var(--cane);color:#241b22}
+.sg input:focus-visible+span{outline:3px solid var(--cane);outline-offset:2px}
+.ck{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--ink);font-weight:400}
+.ck input{width:22px;height:22px}
+.bip{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;color:var(--ink);font-size:14px}
+.bip input{width:100%;height:44px}
+.bip output{grid-column:1/-1;text-align:center;font-weight:700;font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}th{color:var(--mut);font-weight:600;font-size:13px}
+ul.ev{list-style:none;padding:0;margin:12px 0 0}ul.ev li{border-top:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:flex-start}
+ul.ev .d{font-weight:700;white-space:nowrap}ul.ev .x{margin-inline-start:auto}
+.tag{font-size:12px;font-weight:700;background:var(--cane);color:#241b22;border-radius:6px;padding:1px 7px;margin-inline-start:6px}
+.small{font-size:13px;min-height:36px;padding:0 10px}
+button.arm{background:var(--hi);color:#fff;border-color:var(--hi)}
+#chart{width:100%;display:block}#chart .ax{fill:var(--mut);font-size:11px}#chart .gl{stroke:var(--line)}#chart .zone{fill:var(--ok);opacity:.12}#chart .evl{stroke:var(--mut);stroke-dasharray:4 4}
+.leg{font-size:13px;color:var(--mut);margin:6px 0 0}.leg i{font-style:normal;font-weight:800}
+.ctx{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px}.ctx b{font-weight:800}
+.target{font-size:clamp(64px,14vw,120px);font-weight:800;line-height:1;text-align:center;margin-top:8px}
+.reg{text-align:center;color:var(--mut);font-weight:600}
+.meter{position:relative;height:56px;margin:18px auto 6px;max-width:560px;border-radius:10px;background:linear-gradient(90deg,var(--lo) 0 30%,var(--ok) 42% 58%,var(--hi) 70% 100%);opacity:.9}
+.meter::after{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:2px solid #fff}
+.needle{position:absolute;top:-6px;bottom:-6px;left:50%;width:6px;margin-left:-3px;background:var(--ink);border-radius:3px;transition:left .08s}
+.prog{height:10px;border-radius:5px;background:var(--line);overflow:hidden;max-width:560px;margin:16px auto 8px}.prog div{height:100%;width:0;background:var(--cane)}
+.center{text-align:center}
+.note{background:light-dark(#fff6e0,#2e2618);border:1px solid var(--cane);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:15px}
+textarea{min-height:120px;font-family:ui-monospace,monospace;font-size:13px!important}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--eb);color:#fff;padding:12px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:90vw}
+#toast.on{opacity:1}
+.foot{color:var(--mut);font-size:13px;margin-top:30px}
+</style>
+<main id="app"><p class="sub">Chargement…</p></main>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const app=$('#app');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const pad=n=>String(n).padStart(2,'0');
+const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>dstr(new Date());
+const fdate=ms=>{const d=new Date(ms);return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+String(d.getFullYear()).slice(2)};
+const colorOk=v=>/^#[0-9a-f]{6}$/i.test(v||'')?v:'';
+const NOMS=['do','do♯','ré','mi♭','mi','fa','fa♯','sol','sol♯','la','si♭','si'];
+const nom=m=>NOMS[((m%12)+12)%12]+(Math.floor(m/12)-2);
+const REG={g:'Grave',m:'Médium',a:'Aigu'};
+const SALLES={petite:'Petite salle',moyenne:'Salle moyenne',reverb:'Salle réverbérante',ext:'Extérieur'};
+const EVT={montage:'Montage',grattage:'Grattage',recoupe:'Recoupe',ligature:'Ligature / fil',autre:'Autre'};
+const ZONES=['pointe','cœur','côtés','talon'];
+const EFFORTS=['soutien / abdos','voile du palais','masque / lèvres','gorge'];
+const STATUTS={active:'Active',repos:'En repos',jetee:'Jetée'};
+const FILT={active:'Actives',repos:'En repos',jetee:'Jetées',toutes:'Toutes'};
+const COLS=['anches','evenements','sessions','mesures'];
+const DEF={la:442,tenue:2.5,masquer:true,cur:null,notes:[{m:60,r:'g'},{m:64,r:'g'},{m:67,r:'g'},{m:72,r:'m'},{m:76,r:'m'},{m:79,r:'m'},{m:84,r:'a'},{m:86,r:'a'}]};
+
+let S={anches:{},evenements:{},sessions:{},mesures:{}};
+let cfg={...DEF};
+try{const j=JSON.parse(localStorage.getItem('anches-data')||'null');if(j)for(const c of COLS)if(j[c])S[c]=j[c]}catch(e){}
+try{const j=JSON.parse(localStorage.getItem('anches-cfg')||'null');if(j)cfg={...DEF,...j}}catch(e){}
+const localAtStart=JSON.parse(JSON.stringify(S));
+const saveLocal=()=>{try{localStorage.setItem('anches-data',JSON.stringify(S))}catch(e){}};
+const saveCfg=()=>{try{localStorage.setItem('anches-cfg',JSON.stringify(cfg))}catch(e){}};
+
+let db=null,mode='local',migrate=false,pending=false;
+let view='anches',fiche=null,filt='active',newForm=false,T=null,lv=null;
+
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600)}
+const touch=()=>{cfg.lastChange=Date.now();saveCfg()};
+function putMany(c,arr){touch();const n={...S[c]};for(const o of arr)n[o.id]=o;S[c]=n;saveLocal();render();if(db)for(const o of arr)db.doc(c+'/'+o.id).set(o).catch(()=>toast("Échec de l'enregistrement en ligne"))}
+const put=(c,o)=>putMany(c,[o]);
+function delMany(c,ids){touch();const n={...S[c]};for(const id of ids)delete n[id];S[c]=n;saveLocal();render();if(db)for(const id of ids)db.doc(c+'/'+id).delete().catch(()=>toast('Échec de la suppression en ligne'))}
+const del=(c,id)=>delMany(c,[id]);
+
+// ---------- statistiques ----------
+const avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
+const median=a=>{if(!a.length)return null;const b=[...a].sort((x,y)=>x-y),h=b.length>>1;return b.length%2?b[h]:(b[h-1]+b[h])/2};
+const sd=a=>{const m=avg(a);return a.length?Math.sqrt(avg(a.map(x=>(x-m)**2))):null};
+const evsOf=id=>Object.values(S.evenements).filter(e=>e.ancheId===id);
+const epochStart=id=>Math.max(0,...evsOf(id).filter(e=>e.nouvelleEpoque).map(e=>e.ts));
+const epochNo=id=>1+evsOf(id).filter(e=>e.nouvelleEpoque).length;
+function mesuresOf(id,all){const t=all?0:epochStart(id);return Object.values(S.mesures).filter(m=>m.ancheId===id&&m.ts>=t).sort((a,b)=>a.ts-b.ts)}
+const regAvg=(m,k)=>avg((m.notes||[]).filter(x=>x.r===k&&x.c!=null).map(x=>x.c));
+function stats(ms){
+  const r={n:ms.length};
+  for(const k of ['g','m','a'])r[k]=avg(ms.flatMap(m=>(m.notes||[]).filter(x=>x.r===k&&x.c!=null).map(x=>x.c)));
+  r.dur=avg(ms.map(m=>m.durete).filter(v=>v!=null&&!isNaN(v)));
+  r.glob=avg(ms.map(m=>m.global).filter(v=>v));
+  r.stab=avg(ms.flatMap(m=>(m.notes||[]).filter(x=>x.s!=null).map(x=>x.s)));
+  const oct=[];for(const m of ms){const ns=(m.notes||[]).filter(x=>x.m!=null);for(const a of ns){const b=ns.find(x=>x.m===a.m+12);if(b)oct.push(b.c-a.c)}}
+  r.oct=avg(oct);return r}
+const fc=c=>c==null?'—':(c>0?'+':'')+Math.round(c);
+const ccls=c=>c==null?'':Math.abs(c)<8?'ok':c<0?'lo':'hi';
+const chip=(k,c)=>`<span class="chip ${ccls(c)}"><b>${REG[k][0]}</b>${fc(c)}</span>`;
+const durLbl=d=>d==null?'—':d<=-1.5?'trop souple':d<-0.5?'souple':d<0.5?'idéale':d<1.5?'un peu dure':'trop dure';
+function verdict(a,ms,st){
+  if(a.statut==='jetee')return{label:'Jetée',cls:'',p:[]};
+  const p=[];
+  if(!st.n)return{label:'À évaluer',cls:'',p};
+  if(st.dur!=null&&st.dur>=1.5)p.push('Trop dure : piste de grattage (cœur, côtés).');
+  if(st.dur!=null&&st.dur<=-1.5)p.push('Trop souple : piste de recoupe légère de la pointe.');
+  if(st.a!=null&&st.a<=-12)p.push("Aigu bas : souvent le signe d'une anche trop souple ou d'une pointe trop fine.");
+  if([st.g,st.m,st.a].some(c=>c!=null&&c>=12))p.push("Joue haut : piste de grattage (talon, cœur) ou de réglage de l'ouverture.");
+  if(st.oct!=null&&Math.abs(st.oct)>=12)p.push(`Octaves ${st.oct>0?'trop larges':'trop serrées'} (${fc(st.oct)} cents en moyenne).`);
+  const gl=ms.map(m=>m.global).filter(v=>v);
+  const trend=gl.length>=5?avg(gl.slice(-3))-avg(gl.slice(0,-3)):null;
+  if(st.n>=3&&st.glob!=null&&st.glob<=2.2)return{label:'À jeter ?',cls:'hi',p};
+  if(trend!=null&&trend<=-0.8)return{label:'En déclin',cls:'lo',p};
+  const just=[st.g,st.m,st.a].every(c=>c==null||Math.abs(c)<10);
+  if(st.n>=2&&st.glob>=3.8&&just&&(st.dur==null||Math.abs(st.dur)<1.5))return{label:'À garder',cls:'ok',p};
+  if(p.length)return{label:'À retoucher',cls:'warn',p};
+  return{label:st.n<2?'Peu de données':'À surveiller',cls:'',p}}
+
+// ---------- vues ----------
+function render(){
+  document.querySelectorAll('.top nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));
+  $('#mode').textContent=mode==='db'?'Données enregistrées dans le compte Claude':'Données sur cet appareil : pense à exporter';
+  let h='';
+  if(migrate)h+=`<div class="note">Des données enregistrées sur cet appareil ne sont pas encore dans la base en ligne. <button class="small pri" data-act="migrate">Les envoyer</button></div>`;
+  if(mode==='local'&&(cfg.lastChange||0)>(cfg.lastBackup||0)&&view!=='reglages'&&!T)h+=`<div class="note">${cfg.lastBackup?'Dernière sauvegarde le '+fdate(cfg.lastBackup)+'. ':'Aucune sauvegarde pour l\'instant. '}Des données récentes ne sont que sur cet iPad. <button class="small pri" data-act="backup">Sauvegarder maintenant</button></div>`;
+  h+=view==='session'?vSession():view==='reglages'?vReglages():(fiche&&S.anches[fiche]?vFiche(fiche):vAnches());
+  h+=`<p class="foot">Prototype. Les verdicts et pistes de retouche sont des règles simples et génériques, à valider avec la professeure de hautbois.</p>`;
+  app.innerHTML=h;
+  if(view==='anches'&&fiche)drawChart(fiche)}
+function softRender(){const a=document.activeElement;if(a&&app.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){pending=true;return}render()}
+document.addEventListener('focusout',()=>{if(pending)setTimeout(()=>{const a=document.activeElement;if(!(a&&app.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))){pending=false;render()}},50)});
+
+function vAnches(){
+  const all=Object.values(S.anches);
+  const list=all.filter(a=>filt==='toutes'||(a.statut||'active')===filt).sort((a,b)=>String(a.num).localeCompare(String(b.num),'fr',{numeric:true}));
+  const nAct=all.filter(a=>(a.statut||'active')==='active').length;
+  return `<section class="bar"><h1>Mes anches</h1><p class="sub">${nAct} active${nAct>1?'s':''} sur ${all.length}. Verdicts calculés sur l'époque en cours de chaque anche (depuis la dernière retouche).</p>
+  <div class="row">${Object.keys(FILT).map(f=>`<button class="seg ${filt===f?'on':''}" data-act="filt" data-v="${f}">${FILT[f]}</button>`).join('')}<button class="pri" data-act="new">+ Nouvelle anche</button></div></section>
+  ${newForm?`<div class="panel"><h2>Nouvelle anche</h2>${formAnche()}</div>`:''}
+  <div class="grid">${list.map(card).join('')||`<p class="empty">Aucune anche ici. Ajoute ta première anche, ou charge l'exemple dans Réglages pour voir à quoi ressemble l'outil rempli.</p>`}</div>`}
+
+function card(a){
+  const ms=mesuresOf(a.id),st=stats(ms),v=verdict(a,ms,st),f=colorOk(a.fil);
+  return `<button class="card" data-act="open" data-id="${esc(a.id)}"><div class="ch"><span class="num">${esc(a.num)}</span>${f?`<span class="fil" style="background:${f}"></span>`:''}${a.demo?'<span class="tag">exemple</span>':''}<span class="badge ${v.cls}">${v.label}</span></div>
+  <div class="chips">${['g','m','a'].map(k=>chip(k,st[k])).join('')}</div>
+  <div class="meta">Dureté : ${durLbl(st.dur)} · Son : ${st.glob==null?'—':st.glob.toFixed(1)+'/5'}<br>${st.n} mesure${st.n>1?'s':''} · époque ${epochNo(a.id)}${a.statut&&a.statut!=='active'?' · '+STATUTS[a.statut]:''}</div></button>`}
+
+function formAnche(a){
+  a=a||{};
+  return `<form class="f" data-form="anche" ${a.id?`data-id="${esc(a.id)}"`:''}>
+  <label class="l">Numéro / repère<input name="num" required value="${esc(a.num)}" placeholder="ex. 12"></label>
+  <label class="l">Couleur du fil<input type="color" name="fil" value="${colorOk(a.fil)||'#e0ad3a'}" style="width:100%;height:44px"></label>
+  <label class="l">Provenance du roseau<input name="provenance" value="${esc(a.provenance)}" placeholder="marque, fournisseur…"></label>
+  <label class="l">Lot / année<input name="lot" value="${esc(a.lot)}"></label>
+  <label class="l">Gouge, forme, tube<input name="forme" value="${esc(a.forme)}"></label>
+  <label class="l">Date de montage<input type="date" name="montage" value="${esc(a.montage||today())}"></label>
+  <label class="l">Statut<select name="statut">${Object.entries(STATUTS).map(([k,v])=>`<option value="${k}" ${(a.statut||'active')===k?'selected':''}>${v}</option>`).join('')}</select></label>
+  <label class="l full">Notes<input name="notes" value="${esc(a.notes)}" placeholder="particularités de montage, longueur…"></label>
+  <div class="row full"><button class="pri">${a.id?'Enregistrer':'Ajouter'}</button>${a.id?`<button type="button" data-act="delanche" data-id="${esc(a.id)}" data-danger="1">Supprimer l'anche</button>`:`<button type="button" data-act="cancelnew">Annuler</button>`}</div></form>`}
+
+function vFiche(id){
+  const a=S.anches[id],all=mesuresOf(id,true),cur=mesuresOf(id),st=stats(cur),sa=stats(all),v=verdict(a,cur,st),f=colorOk(a.fil);
+  const evs=evsOf(id).sort((x,y)=>y.ts-x.ts);
+  const sal={};for(const m of cur){if(!m.salle||!m.global)continue;(sal[m.salle]=sal[m.salle]||[]).push(m.global)}
+  const salR=Object.entries(sal).map(([k,g])=>({k,g:avg(g),n:g.length})).sort((x,y)=>y.g-x.g);
+  const row=(l,s)=>`<tr><th>${l}</th><td>${['g','m','a'].map(k=>chip(k,s[k])).join(' ')}</td></tr>`;
+  return `<section class="bar"><button class="lnk" data-act="back">← Toutes les anches</button>
+  <div class="fh"><h1>Anche ${esc(a.num)}</h1>${f?`<span class="fil" style="background:${f};width:24px;height:24px"></span>`:''}<span class="badge ${v.cls}">${v.label}</span></div>
+  <p class="sub">${[a.provenance,a.lot,a.forme].filter(Boolean).map(esc).join(' · ')||'Roseau non renseigné'} · montée le ${a.montage?fdate(new Date(a.montage+'T12:00').getTime()):'—'} · ${STATUTS[a.statut||'active']}</p></section>
+  <div class="cols"><div class="panel"><h2>Époque en cours (n° ${epochNo(id)})</h2>
+    <table><tbody>${row('Justesse moyenne (cents)',st)}
+    <tr><th>Octaves grave → médium</th><td>${st.oct==null?'—':fc(st.oct)+' cents'}</td></tr>
+    <tr><th>Stabilité (écart type)</th><td>${st.stab==null?'—':st.stab.toFixed(1)+' cents'}</td></tr>
+    <tr><th>Dureté</th><td>${durLbl(st.dur)}${st.dur==null?'':' ('+st.dur.toFixed(1)+')'}</td></tr>
+    <tr><th>Son, note globale</th><td>${st.glob==null?'—':st.glob.toFixed(1)+' / 5'}</td></tr>
+    <tr><th>Mesures</th><td>${st.n} (sur ${sa.n} depuis le montage)</td></tr>
+    ${all.length>cur.length?row('Avant la dernière retouche',stats(all.filter(m=>m.ts<epochStart(id)))):''}</tbody></table>
+    ${v.p.length?`<h3>Pistes de retouche</h3><ul>${v.p.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+    ${salR.length?`<h3>Selon la salle</h3><table><tbody>${salR.map(r=>`<tr><th>${SALLES[r.k]||esc(r.k)}</th><td>${r.g.toFixed(1)} / 5 <span class="meta">(${r.n} mesure${r.n>1?'s':''})</span></td></tr>`).join('')}</tbody></table>`:''}
+  </div>
+  <div class="panel"><h2>Justesse au fil des mesures</h2><svg id="chart" role="img" aria-label="Écart de justesse par registre, mesure après mesure"></svg>
+  <p class="leg"><i style="color:#7a55b5">● Grave</i> · <i style="color:#c48a12">● Médium</i> · <i style="color:#1d8f9e">● Aigu</i> · bande verte : ±8 cents · pointillés : retouches</p></div></div>
+  <div class="cols"><div class="panel"><h2>Vie de l'anche</h2>
+    <form class="f" data-form="event" data-id="${esc(id)}">
+    <label class="l">Date<input type="date" name="date" value="${today()}"></label>
+    <label class="l">Intervention<select name="type">${Object.entries(EVT).filter(([k])=>k!=='montage').map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
+    <div class="l full">Zones<div class="sgs">${ZONES.map(z=>`<label class="ck"><input type="checkbox" name="zones" value="${z}">${z}</label>`).join('')}</div></div>
+    <label class="l full">Détail<input name="desc" placeholder="ce qui a été fait, pourquoi"></label>
+    <label class="ck full"><input type="checkbox" name="epoque" checked>Ouvrir une nouvelle époque (les mesures d'avant ne comptent plus dans le verdict)</label>
+    <div class="full"><button class="pri">Ajouter l'intervention</button></div></form>
+    <ul class="ev">${evs.map(e=>`<li><span class="d">${fdate(e.ts)}</span><span><b>${EVT[e.type]||esc(e.type)}</b>${e.nouvelleEpoque?'<span class="tag">nouvelle époque</span>':''}${e.zones&&e.zones.length?' · '+e.zones.map(esc).join(', '):''}${e.desc?'<br>'+esc(e.desc):''}</span><button class="small x" data-act="delev" data-id="${esc(e.id)}" data-danger="1">Retirer</button></li>`).join('')||'<li class="meta">Aucune intervention notée.</li>'}</ul>
+  </div>
+  <div class="panel"><h2>Mesures</h2>${all.length?`<div class="scroll"><table><thead><tr><th>Date</th><th>Contexte</th><th>Justesse</th><th>Dureté</th><th>Son</th><th></th></tr></thead><tbody>${[...all].reverse().map(m=>`<tr><td>${fdate(m.ts)}${m.ts<epochStart(id)?'<br><span class="meta">ancienne époque</span>':''}</td><td class="meta">${SALLES[m.salle]||'—'}<br>${m.temp??'—'} °C · ${m.hygro??'—'} %<br>forme ${m.forme||'—'}/5 · ${m.minutes??'—'} min de jeu</td><td><div class="chips">${['g','m','a'].map(k=>chip(k,regAvg(m,k))).join('')}</div>${m.comm?`<div class="meta">${esc(m.comm)}</div>`:''}</td><td>${durLbl(m.durete)}${m.efforts&&m.efforts.length?`<div class="meta">${m.efforts.map(esc).join(', ')}</div>`:''}</td><td>${m.global||'—'}/5</td><td><button class="small" data-act="delmes" data-id="${esc(m.id)}" data-danger="1">×</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="meta">Pas encore de mesure : lance une session.</p>'}</div></div>
+  <div class="panel"><h2>Identité de l'anche</h2>${formAnche(a)}</div>`}
+
+function drawChart(id){
+  const svg=$('#chart');if(!svg)return;
+  const W=svg.clientWidth||600,H=230,L=34,R=10,Tp=10,B=26;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);
+  const ms=mesuresOf(id,true);
+  if(!ms.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" class="ax">Pas encore de mesure</text>`;return}
+  const n=ms.length,x=i=>n===1?(L+W-R)/2:L+i*(W-L-R)/(n-1),y=c=>Tp+(H-Tp-B)*(1-(Math.max(-40,Math.min(40,c))+40)/80);
+  let s=`<rect x="${L}" y="${y(8)}" width="${W-L-R}" height="${y(-8)-y(8)}" class="zone"/>`;
+  for(const g of [-40,-20,0,20,40])s+=`<line x1="${L}" x2="${W-R}" y1="${y(g)}" y2="${y(g)}" class="gl"/><text x="${L-6}" y="${y(g)+4}" text-anchor="end" class="ax">${g>0?'+':''}${g}</text>`;
+  for(const e of evsOf(id).filter(e=>e.nouvelleEpoque)){const k=ms.filter(m=>m.ts<e.ts).length;if(k>0&&k<n){const xx=(x(k-1)+x(k))/2;s+=`<line x1="${xx}" x2="${xx}" y1="${Tp}" y2="${H-B}" class="evl"/><text x="${xx+4}" y="${Tp+10}" class="ax">${esc(EVT[e.type]||e.type)}</text>`}}
+  const col={g:'#7a55b5',m:'#c48a12',a:'#1d8f9e'};
+  for(const k of ['g','m','a']){const pts=ms.map((m,i)=>{const v=regAvg(m,k);return v==null?null:[x(i),y(v)]});let d='',on=false;for(const p of pts){if(!p){on=false;continue}d+=(on?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1);on=true}s+=`<path d="${d}" fill="none" stroke="${col[k]}" stroke-width="2"/>`+pts.filter(Boolean).map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${col[k]}"/>`).join('')}
+  s+=`<text x="${L}" y="${H-6}" class="ax">${fdate(ms[0].ts)}</text>`;if(n>1)s+=`<text x="${W-R}" y="${H-6}" text-anchor="end" class="ax">${fdate(ms[n-1].ts)}</text>`;
+  svg.innerHTML=s}
+const chartObs=new ResizeObserver(()=>{if(view==='anches'&&fiche)drawChart(fiche)});chartObs.observe(app);
+
+// ---------- session ----------
+const radios=(name,vals,sel,lbl)=>`<div class="sgs">${vals.map(v=>`<label class="sg"><input type="radio" name="${name}" value="${v}" ${String(sel)===String(v)?'checked':''}><span>${lbl?lbl(v):v}</span></label>`).join('')}</div>`;
+const bip=(name,min,max,step,val,left,right,fmt)=>`<div class="bip"><span>${left}</span><input type="range" name="${name}" min="${min}" max="${max}" step="${step}" value="${val}" data-fmt="${fmt}"><span>${right}</span><output>${fmtv(fmt,val)}</output></div>`;
+function fmtv(f,v){v=+v;if(f==='c')return v===0?'juste':(v>0?'+':'')+v+' cents';if(f==='d')return durLbl(v===0?0:v)+(v?' ('+(v>0?'+':'')+v+')':'');if(f==='t')return ['très sombre','sombre','équilibré','clair','très clair'][v+2];return v}
+
+function vSession(){
+  const s=cfg.cur&&S.sessions[cfg.cur];
+  if(cfg.cur&&!s)return `<section class="bar"><h1>Session</h1><p class="sub">La session en cours n'a pas été trouvée (peut-être pas encore chargée).</p><div class="row"><button data-act="endsess">Commencer une nouvelle session</button></div></section>`;
+  if(!s)return `<section class="bar"><h1>Nouvelle session</h1><p class="sub">Le contexte est noté une fois, puis chaque anche testée en hérite.</p></section>
+  <div class="panel"><form class="f" data-form="session">
+  <div class="l full">Salle${radios('salle',Object.keys(SALLES),'petite',k=>SALLES[k])}</div>
+  <label class="l">Lieu (facultatif)<input name="lieu" placeholder="chambre, conservatoire…"></label>
+  <label class="l">Température (°C)<input type="number" inputmode="decimal" step="0.5" name="temp" placeholder="20"></label>
+  <label class="l">Hygrométrie (%)<input type="number" inputmode="numeric" name="hygro" placeholder="50"></label>
+  <label class="l">Déjà joué aujourd'hui (min)<input type="number" inputmode="numeric" name="deja" value="0"></label>
+  <div class="l full">Forme du jour (1 fatiguée, 5 en pleine forme)${radios('forme',[1,2,3,4,5],3)}</div>
+  <label class="l full">Remarques<input name="notes" placeholder="avant un concert, lèvres fatiguées…"></label>
+  <div class="full"><button class="pri">Démarrer la session</button></div></form></div>`;
+  const ms=Object.values(S.mesures).filter(m=>m.sessionId===s.id).sort((a,b)=>a.ts-b.ts);
+  const mins=Math.round((+s.dejaJoue||0)+(Date.now()-s.debut)/60000);
+  let h=`<section class="bar"><h1>Session en cours</h1><div class="ctx"><span><b>${SALLES[s.salle]||'—'}</b>${s.lieu?' · '+esc(s.lieu):''}</span><span>${s.temp??'—'} °C · ${s.hygro??'—'} %</span><span>Forme ${s.forme}/5</span><span>${mins} min de jeu</span><span>${ms.length} anche${ms.length>1?'s':''} testée${ms.length>1?'s':''}</span></div>
+  ${ms.length?`<div class="chips" style="margin-top:6px">${ms.map(m=>`<span class="chip">n° ${esc(S.anches[m.ancheId]?.num??'?')} · ${m.global||'—'}/5</span>`).join('')}</div>`:''}
+  <div class="row"><button data-act="endsess" data-danger="1">Terminer la session</button></div></section>`;
+  if(!T)h+=vChoix(ms);else if(T.phase==='live')h+=vLive();else if(T.phase==='file')h+=vFile();else if(T.phase==='manual')h+=vManual();else h+=vEval();
+  return h}
+
+function vChoix(ms){
+  const done=new Set(ms.map(m=>m.ancheId));
+  const act=Object.values(S.anches).filter(a=>(a.statut||'active')==='active').sort((a,b)=>(done.has(a.id)-done.has(b.id))||String(a.num).localeCompare(String(b.num),'fr',{numeric:true}));
+  if(!act.length)return `<div class="panel"><p>Aucune anche active. Ajoute des anches dans l'onglet Anches.</p></div>`;
+  return `<div class="panel"><h2>Tester une anche</h2>
+  <p class="meta">Pour limiter l'effet de la fatigue, 4 ou 5 anches par session suffisent ; le tirage au sort évite de toujours tester les mêmes en premier.</p>
+  <form class="f" data-form="choix"><label class="l">Anche<select name="anche" id="selA">${act.map(a=>`<option value="${esc(a.id)}">n° ${esc(a.num)}${done.has(a.id)?' (déjà testée)':''}</option>`).join('')}</select></label>
+  <div class="l"><span>&nbsp;</span><button type="button" data-act="tirage">Tirer au sort</button></div>
+  <div class="l full">Mesure de la justesse${radios('src',['micro','fichier','manuel'],'micro',k=>({micro:'Micro en direct',fichier:'Fichier audio',manuel:'Saisie manuelle'})[k])}</div>
+  <div class="full"><button class="pri">Commencer</button></div></form></div>`}
+
+function vLive(){
+  const a=S.anches[T.ancheId],tg=T.notes[T.idx];
+  if(T.err)return `<div class="panel"><h2>Micro indisponible</h2><p>${esc(T.err)}</p><div class="row"><button data-act="src" data-v="file">Importer un enregistrement</button><button data-act="src" data-v="manual">Saisie manuelle</button><button data-act="stop">Annuler</button></div></div>`;
+  return `<div class="panel center"><h2>Anche n° ${esc(a?.num)} · note ${T.idx+1} sur ${T.notes.length}</h2>
+  <div class="target">${nom(tg.m)}</div><div class="reg">${REG[tg.r]}</div>
+  ${cfg.masquer?'':'<div class="meter"><div class="needle" id="nd"></div></div>'}
+  <div class="prog"><div id="pb"></div></div><p class="sub" id="st">En attente du son…</p>
+  <p class="meta">Tiens la note ${cfg.tenue} s sans la corriger, puis respire : la suivante démarre quand tu changes de note.</p>
+  <div class="chips" style="justify-content:center">${T.res.map((r,i)=>r?`<span class="chip ${cfg.masquer?'':ccls(r.c)}">${nom(r.m)} ${cfg.masquer?'✓':fc(r.c)}</span>`:`<span class="chip">${nom(T.notes[i].m)} passée</span>`).join('')}</div>
+  <div class="row" style="justify-content:center"><button data-act="redo" ${T.idx?'':'disabled'}>Refaire la précédente</button><button data-act="skip">Passer cette note</button><button data-act="stop">Annuler le test</button></div></div>`}
+
+function vFile(){
+  const a=S.anches[T.ancheId];
+  let h=`<div class="panel"><h2>Anche n° ${esc(a?.num)} · import d'un enregistrement</h2>
+  <p>Enregistre la séquence avec l'app Dictaphone, dans cet ordre : <b>${T.notes.map(n=>nom(n.m)).join(', ')}</b>. Tiens chaque note environ 3 s, avec un court silence entre deux notes. Ensuite, partage le mémo vers Fichiers et choisis-le ici.</p>
+  <input type="file" accept="audio/*" id="fa"><p class="sub" id="fprog"></p>`;
+  if(T.fres){h+=`<table><thead><tr><th>Note</th><th>Registre</th><th>Écart</th><th>Stabilité</th></tr></thead><tbody>${T.fres.map((r,i)=>`<tr><td>${nom(T.notes[i].m)}</td><td>${REG[T.notes[i].r]}</td><td>${r?`<span class="chip ${ccls(r.c)}">${fc(r.c)}</span>`:'<span class="meta">non trouvée</span>'}</td><td>${r?r.s.toFixed(1)+' c':''}</td></tr>`).join('')}</tbody></table>
+  <div class="row"><button class="pri" data-act="fileok">Valider et passer au ressenti</button></div>`}
+  return h+`<div class="row"><button data-act="stop">Annuler le test</button></div></div>`}
+
+function vManual(){
+  const a=S.anches[T.ancheId];
+  return `<div class="panel"><h2>Anche n° ${esc(a?.num)} · justesse saisie à la main</h2><p class="meta">D'après un accordeur externe ou le ressenti, par registre.</p>
+  <form class="f" data-form="manuel">${['g','m','a'].map(k=>`<div class="l full">${REG[k]}${bip(k,-40,40,5,0,'trop bas','trop haut','c')}</div>`).join('')}
+  <div class="row full"><button class="pri">Continuer</button><button type="button" data-act="stop">Annuler</button></div></form></div>`}
+
+function vEval(){
+  const a=S.anches[T.ancheId],r=T.res.filter(Boolean);
+  return `<div class="panel"><h2>Anche n° ${esc(a?.num)} · ressenti</h2>
+  ${r.length?`<div class="chips" style="margin-bottom:12px">${r.map(x=>x.m!=null?`<span class="chip ${ccls(x.c)}">${nom(x.m)} ${fc(x.c)}</span>`:`<span class="chip ${ccls(x.c)}">${REG[x.r]} ${fc(x.c)}</span>`).join('')}</div>`:''}
+  <form class="f" data-form="eval">
+  <div class="l full">Dureté${bip('durete',-3,3,1,0,'trop souple','trop dure','d')}</div>
+  <div class="l full">Efforts ressentis<div class="sgs">${EFFORTS.map(e=>`<label class="ck"><input type="checkbox" name="efforts" value="${e}">${e}</label>`).join('')}</div></div>
+  <div class="l full">Couleur du son${bip('timbre',-2,2,1,0,'sombre','clair','t')}</div>
+  <div class="l">Richesse du son${radios('richesse',[1,2,3,4,5],'')}</div>
+  <div class="l">Note globale${radios('global',[1,2,3,4,5],'')}</div>
+  <label class="l full">Commentaire<input name="comm" placeholder="attaques, pianissimo, nuances…"></label>
+  <div class="row full"><button class="pri">Enregistrer la mesure</button><button type="button" data-act="stop">Abandonner</button></div></form></div>`}
+
+// ---------- détection de hauteur ----------
+function detect(b,sr){
+  const N=b.length;let e=0;for(let i=0;i<N;i++)e+=b[i]*b[i];const rms=Math.sqrt(e/N);if(rms<0.008)return null;
+  const minL=Math.floor(sr/1900),maxL=Math.min(Math.ceil(sr/200),(N>>1)-2),W=N-maxL-1,ns=new Float32Array(maxL+2);
+  for(let t=1;t<=maxL+1;t++){let ac=0,m=0;for(let i=0;i<W;i++){const x=b[i],y=b[i+t];ac+=x*y;m+=x*x+y*y}ns[t]=m?2*ac/m:0}
+  let t=1;while(t<=maxL&&ns[t]>0)t++;
+  let max=0;const pk=[];
+  for(;t<=maxL;t++){if(ns[t]>0){let bt=t;while(t<=maxL&&ns[t]>0){if(ns[t]>ns[bt])bt=t;t++}if(bt>=minL){pk.push(bt);if(ns[bt]>max)max=ns[bt]}}}
+  if(!pk.length||max<0.5)return null;
+  const p=pk.find(q=>ns[q]>=0.9*max),a=ns[p-1],c=ns[p],d=ns[p+1],den=a-2*c+d,sh=den?0.5*(a-d)/den:0;
+  return{f:sr/(p+sh),q:c,rms}}
+const toMidi=f=>69+12*Math.log2(f/cfg.la);
+
+async function startMic(){
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('no');
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();
+    const an=ctx.createAnalyser();an.fftSize=2048;ctx.createMediaStreamSource(stream).connect(an);
+    lv={ctx,stream,an,buf:new Float32Array(2048),last:performance.now(),inT:0,outT:1,rec:null,recT:0,wait:false};
+    lv.raf=requestAnimationFrame(tick)
+  }catch(e){T.err="Le micro n'est pas accessible ici. Dans la page Claude, l'accès au micro est bloqué par le navigateur : utilise l'import d'un enregistrement, ou la version de l'outil hébergée sur ton propre site (HTTPS).";render()}}
+function stopMic(){if(!lv)return;cancelAnimationFrame(lv.raf);lv.stream.getTracks().forEach(t=>t.stop());lv.ctx.close().catch(()=>{});lv=null}
+function tick(){
+  if(!lv||!T||T.phase!=='live')return;
+  const now=performance.now(),dt=Math.min(0.1,(now-lv.last)/1000);lv.last=now;
+  lv.an.getFloatTimeDomainData(lv.buf);
+  const p=detect(lv.buf,lv.ctx.sampleRate),tg=T.notes[T.idx];
+  let c=null;const heard=p&&p.q>0.8;
+  if(heard){c=(toMidi(p.f)-tg.m)*100;if(Math.abs(c)>=90)c=null}
+  if(c!=null&&!lv.wait){lv.outT=0;if(lv.rec){lv.rec.push(c);lv.recT+=dt}else{lv.inT+=dt;if(lv.inT>0.3){lv.rec=[];lv.recT=0}}}
+  else if(c==null){lv.outT+=dt;lv.inT=0;if(lv.outT>0.25)lv.wait=false;if(lv.outT>0.35)lv.rec=null}
+  const nd=$('#nd'),pb=$('#pb'),st=$('#st');
+  if(nd&&c!=null)nd.style.left=(50+Math.max(-50,Math.min(50,c)))+'%';
+  if(pb)pb.style.width=(lv.rec?Math.min(100,lv.recT/cfg.tenue*100):0)+'%';
+  if(st)st.textContent=lv.wait?'Note enregistrée : passe à la suivante':lv.rec?'Tiens la note…':heard?"Ce n'est pas la note attendue":'En attente du son…';
+  if(lv.rec&&lv.recT>=cfg.tenue){const core=lv.rec.slice(Math.floor(lv.rec.length*0.15));T.res[T.idx]={m:tg.m,r:tg.r,c:median(core),s:sd(core)};lv.rec=null;lv.inT=0;lv.wait=true;nextNote();if(!lv)return}
+  lv.raf=requestAnimationFrame(tick)}
+function nextNote(){T.idx++;if(T.idx>=T.notes.length){stopMic();T.phase='eval'}render()}
+
+async function analyzeFile(file){
+  const pr=$('#fprog');pr.textContent='Lecture du fichier…';
+  try{
+    const ab=await file.arrayBuffer(),sr=22050;
+    const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext,oc=new OAC(1,sr,sr);
+    const buf=await new Promise((ok,ko)=>{const r=oc.decodeAudioData(ab,ok,ko);if(r&&r.then)r.then(ok,ko)});
+    const d=buf.getChannelData(0),N=1024,hop=Math.round(sr*0.05),fr=[];
+    for(let i=0;i+N<=d.length;i+=hop){const p=detect(d.subarray(i,i+N),sr);fr.push(p&&p.q>0.85?toMidi(p.f):null);if(fr.length%200===0){pr.textContent='Analyse… '+Math.round(i/d.length*100)+' %';await new Promise(r=>setTimeout(r,0))}}
+    const segs=[];let cur=null,gap=0;
+    const close=()=>{if(cur&&cur.v.length>=16)segs.push(cur);cur=null;gap=0};
+    for(const m of fr){
+      if(m!=null&&cur&&Math.abs(m-cur.anchor)<0.6){cur.v.push(m);gap=0;if(cur.v.length<=6)cur.anchor=median(cur.v);continue}
+      if(m==null&&cur&&gap<2){gap++;continue}
+      close();if(m!=null)cur={anchor:m,v:[m]}}
+    close();
+    const exp=T.notes,res=exp.map(()=>null);let j=0;
+    for(const s of segs){const core=s.v.slice(Math.floor(s.v.length*0.2),Math.ceil(s.v.length*0.9)),md=median(core);
+      for(let k=j;k<Math.min(exp.length,j+3);k++){if(Math.abs(md-exp[k].m)<0.9){res[k]={m:exp[k].m,r:exp[k].r,c:(md-exp[k].m)*100,s:sd(core.map(v=>(v-exp[k].m)*100))};j=k+1;break}}}
+    T.fres=res;render();
+    const f=res.filter(Boolean).length;toast(f+' note'+(f>1?'s':'')+' reconnue'+(f>1?'s':'')+' sur '+exp.length)
+  }catch(e){pr.textContent="Impossible de lire ce fichier audio. Essaie un enregistrement Dictaphone (.m4a) ou un .wav."}}
+
+// ---------- réglages ----------
+function vReglages(){
+  const json=JSON.stringify({version:1,...S},null,1);
+  const opts=v=>Array.from({length:36},(_,i)=>58+i).map(m=>`<option value="${m}" ${m===v?'selected':''}>${nom(m)}</option>`).join('');
+  const hasDemo=Object.values(S.anches).some(a=>a.demo);
+  return `<section class="bar"><h1>Réglages</h1><p class="sub">Les réglages restent sur cet appareil.</p></section>
+  <div class="cols"><div class="panel"><h2>Protocole de test</h2>
+  <form class="f" onsubmit="return false">
+  <label class="l">Diapason (Hz)<input type="number" data-cfg="la" value="${cfg.la}" step="1" min="430" max="450"></label>
+  <label class="l">Durée de tenue mesurée (s)<input type="number" data-cfg="tenue" value="${cfg.tenue}" step="0.5" min="1" max="6"></label>
+  <label class="ck full"><input type="checkbox" data-cfg="masquer" ${cfg.masquer?'checked':''}>Masquer l'accordeur pendant le test (pour ne pas corriger la note)</label></form>
+  <h3>Notes-témoins (convention française : la3 = diapason)</h3>
+  <table><tbody>${cfg.notes.map((n,i)=>`<tr><td><select data-ni="${i}" data-k="m">${opts(n.m)}</select></td><td><select data-ni="${i}" data-k="r">${Object.entries(REG).map(([k,v])=>`<option value="${k}" ${n.r===k?'selected':''}>${v}</option>`).join('')}</select></td><td><button class="small" data-act="rmnote" data-i="${i}" aria-label="Retirer">×</button></td></tr>`).join('')}</tbody></table>
+  <div class="row"><button data-act="addnote">+ Ajouter une note</button><button data-act="resetnotes">Notes par défaut</button></div>
+  <p class="meta">Mettre les mêmes notes à l'octave (ex. do3 et do4) permet de mesurer la justesse des octaves.</p></div>
+  <div class="panel"><h2>Sauvegarde</h2>
+  <p class="meta">${mode==='db'?'Les données sont enregistrées dans ton compte Claude ; une sauvegarde reste utile comme copie de sécurité.':'Les données ne sont que sur cet appareil. Sauvegarde après chaque session : le fichier se range dans Fichiers (iCloud Drive).'}</p>
+  <p>${cfg.lastBackup?'Dernière sauvegarde : '+fdate(cfg.lastBackup):'Aucune sauvegarde faite.'}</p>
+  <div class="row"><button class="pri" data-act="backup">Sauvegarder dans un fichier</button></div>
+  <h3>Restaurer</h3><p class="meta">Ajoute (ou remplace à l'identique) les anches, sessions et mesures du fichier ; rien n'est effacé.</p>
+  <label class="l">Fichier de sauvegarde<input type="file" id="impf" accept="application/json,.json"></label>
+  <details><summary class="meta">Par copier-coller (secours)</summary>
+  <textarea readonly id="exp">${esc(json)}</textarea><div class="row"><button data-act="copy">Copier l'export</button></div>
+  <textarea id="imp" placeholder="Colle ici un export"></textarea><div class="row"><button data-act="import" data-danger="1">Importer le texte</button></div></details>
+  <h3>Exemple</h3><p class="meta">Trois anches fictives avec un mois de mesures, pour voir les fiches et les verdicts.</p>
+  <div class="row">${hasDemo?'<button data-act="undemo" data-danger="1">Supprimer l\'exemple</button>':'<button data-act="demo">Charger l\'exemple</button>'}</div></div></div>`}
+
+function demo(){
+  const D=86400000,now=Date.now();let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280-0.5;
+  const sal=['petite','reverb','moyenne','petite','ext','reverb'];
+  const ses=sal.map((s,i)=>({id:'demo-s'+i,demo:true,debut:now-(30-i*5)*D,salle:s,lieu:'',temp:19+i%3,hygro:45+i*4,forme:3+i%2,dejaJoue:10,notes:''}));
+  const an=[['demo-a1','Ex-1','#2f6fdb'],['demo-a2','Ex-2','#18885b'],['demo-a3','Ex-3','#c83a25']].map(([id,num,fil])=>({id,num,fil,provenance:'Roseau exemple',lot:'2026',forme:'',montage:dstr(new Date(now-40*D)),statut:'active',notes:"Données d'exemple",demo:true}));
+  const prof={'demo-a1':i=>({g:-2,m:1,a:-4,d:0,gl:4+(sal[i]==='reverb'?1:0)}),'demo-a2':i=>({g:-3-i,m:-5-i*1.5,a:-8-i*3,d:-Math.min(3,Math.round(i*0.6)),gl:Math.max(1,Math.round(4.5-i*0.6))}),'demo-a3':i=>i<4?{g:6,m:9,a:15,d:2,gl:3}:{g:1,m:2,a:5,d:0,gl:4}};
+  const evs=an.map(a=>({id:'demo-e'+a.id,demo:true,ancheId:a.id,ts:now-40*D,date:a.montage,type:'montage',zones:[],desc:'',nouvelleEpoque:false}));
+  evs.push({id:'demo-e-gr',demo:true,ancheId:'demo-a3',ts:now-12*D,date:dstr(new Date(now-12*D)),type:'grattage',zones:['cœur','côtés'],desc:'Trop dure, aigu haut',nouvelleEpoque:true});
+  const mes=[];
+  ses.forEach((s,i)=>an.forEach((a,k)=>{const p=prof[a.id](i);mes.push({id:'demo-m'+i+k,demo:true,sessionId:s.id,ancheId:a.id,ts:s.debut+k*600000,rang:k+1,minutes:10+k*10,salle:s.salle,temp:s.temp,hygro:s.hygro,forme:s.forme,notes:cfg.notes.map(n=>({m:n.m,r:n.r,c:Math.round(p[n.r]+rnd()*8),s:+(3+Math.abs(rnd())*4).toFixed(1)})),durete:p.d,efforts:p.d>=2?['soutien / abdos']:p.d<=-2?['masque / lèvres']:[],timbre:0,richesse:Math.max(1,Math.min(5,Math.round(p.gl))),global:Math.max(1,Math.min(5,Math.round(p.gl))),comm:'',source:'exemple'})}));
+  putMany('anches',an);putMany('sessions',ses);putMany('evenements',evs);putMany('mesures',mes);toast('Exemple chargé')}
+
+function importText(txt){try{const j=JSON.parse(txt);let n=0;for(const c of COLS){const arr=Object.values(j[c]||{}).filter(o=>o&&o.id);n+=arr.length;if(arr.length)putMany(c,arr)}toast(n+' éléments restaurés')}catch(x){toast("Ce n'est pas une sauvegarde valide")}}
+async function backup(){
+  if(window.claude)return toast("Dans la page Claude, l'enregistrement de fichier est bloqué : utilise le copier-coller");
+  const name='carnet-anches-'+today()+'.json',txt=JSON.stringify({version:1,date:new Date().toISOString(),...S});
+  const done=()=>{cfg.lastBackup=Date.now();saveCfg();render();toast('Sauvegarde faite')};
+  try{const file=new File([txt],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return done()}}catch(e){if(e&&e.name==='AbortError')return toast('Sauvegarde annulée')}
+  try{const u=URL.createObjectURL(new Blob([txt],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);done()}catch(e){toast("Impossible d'enregistrer un fichier ici : utilise le copier-coller")}}
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+
+// ---------- évènements ----------
+function go(){const h=location.hash.slice(1);view=['anches','session','reglages'].includes(h)?h:'anches';render()}
+addEventListener('hashchange',go);
+
+document.addEventListener('click',e=>{
+  const nav=e.target.closest('.top nav a');if(nav&&nav.dataset.v==='anches'){fiche=null;if(view==='anches')render();return}
+  const b=e.target.closest('[data-act]');if(!b)return;
+  if(b.dataset.danger&&!b.classList.contains('arm')){const t=b.textContent;b.classList.add('arm');b.textContent='Confirmer ?';setTimeout(()=>{if(b.isConnected){b.classList.remove('arm');b.textContent=t}},4000);return}
+  const id=b.dataset.id,act=b.dataset.act;
+  if(act==='filt'){filt=b.dataset.v;render()}
+  else if(act==='new'){newForm=true;render();setTimeout(()=>{const i=app.querySelector('[name=num]');if(i)i.focus()},0)}
+  else if(act==='cancelnew'){newForm=false;render()}
+  else if(act==='open'){fiche=id;render();scrollTo(0,0)}
+  else if(act==='back'){fiche=null;render()}
+  else if(act==='delanche'){delMany('mesures',Object.values(S.mesures).filter(m=>m.ancheId===id).map(m=>m.id));delMany('evenements',evsOf(id).map(x=>x.id));del('anches',id);fiche=null;render()}
+  else if(act==='delev')del('evenements',id);
+  else if(act==='delmes')del('mesures',id);
+  else if(act==='endsess'){stopMic();T=null;cfg.cur=null;saveCfg();render()}
+  else if(act==='tirage'){const sel=$('#selA');if(sel){const o=[...sel.options],f=o.filter(x=>!/déjà/.test(x.text)),p=(f.length?f:o);sel.value=p[Math.floor(Math.random()*p.length)].value}}
+  else if(act==='stop'){stopMic();T=null;render()}
+  else if(act==='skip'){T.res[T.idx]=null;if(lv){lv.rec=null;lv.inT=0}nextNote()}
+  else if(act==='redo'){T.idx=Math.max(0,T.idx-1);T.res.length=T.idx;if(lv){lv.rec=null;lv.inT=0;lv.wait=false}render()}
+  else if(act==='src'){T.err=null;T.phase=b.dataset.v;render()}
+  else if(act==='fileok'){T.res=T.fres;T.phase='eval';render()}
+  else if(act==='addnote'){cfg.notes.push({m:81,r:'m'});saveCfg();render()}
+  else if(act==='rmnote'){cfg.notes.splice(+b.dataset.i,1);saveCfg();render()}
+  else if(act==='resetnotes'){cfg.notes=DEF.notes.map(n=>({...n}));saveCfg();render()}
+  else if(act==='copy'){navigator.clipboard.writeText($('#exp').value).then(()=>toast('Export copié'),()=>{$('#exp').select();toast('Sélectionné : copie-le avec le menu')})}
+  else if(act==='import')importText($('#imp').value);
+  else if(act==='backup')backup();
+  else if(act==='demo')demo();
+  else if(act==='undemo'){for(const c of COLS)delMany(c,Object.values(S[c]).filter(o=>o.demo).map(o=>o.id));toast('Exemple supprimé')}
+  else if(act==='migrate'){migrate=false;for(const c of COLS){const arr=Object.values(localAtStart[c]||{});if(arr.length)putMany(c,arr)}toast('Données envoyées')}
+});
+
+document.addEventListener('input',e=>{const t=e.target;if(t.type==='range'&&t.dataset.fmt){const o=t.parentElement.querySelector('output');if(o)o.textContent=fmtv(t.dataset.fmt,t.value)}});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='fa'&&t.files&&t.files[0])analyzeFile(t.files[0]);
+  else if(t.id==='impf'&&t.files&&t.files[0])t.files[0].text().then(importText);
+  else if(t.dataset.cfg){const k=t.dataset.cfg;cfg[k]=t.type==='checkbox'?t.checked:+t.value||DEF[k];saveCfg()}
+  else if(t.dataset.ni!=null){const n=cfg.notes[+t.dataset.ni];if(n){n[t.dataset.k]=t.dataset.k==='m'?+t.value:t.value;saveCfg()}}
+});
+
+document.addEventListener('submit',e=>{
+  const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();
+  const d=new FormData(f),k=f.dataset.form,g=n=>(d.get(n)||'').toString().trim(),num=n=>g(n)===''?null:+g(n);
+  if(k==='anche'){
+    const id=f.dataset.id,old=id?S.anches[id]:null,n=g('num');
+    if(Object.values(S.anches).some(a=>a.id!==id&&String(a.num)===n&&a.statut!=='jetee'))return toast('Ce numéro est déjà utilisé par une anche active');
+    const a={...(old||{}),id:id||uid(),num:n,fil:colorOk(g('fil')),provenance:g('provenance'),lot:g('lot'),forme:g('forme'),montage:g('montage'),statut:g('statut')||'active',notes:g('notes')};
+    put('anches',a);
+    if(!old){put('evenements',{id:uid(),ancheId:a.id,date:a.montage||today(),ts:new Date((a.montage||today())+'T00:00').getTime(),type:'montage',zones:[],desc:'',nouvelleEpoque:false});newForm=false;render();toast('Anche ajoutée')}else toast('Enregistré')}
+  else if(k==='event'){
+    const date=g('date')||today();
+    put('evenements',{id:uid(),ancheId:f.dataset.id,date,ts:date===today()?Date.now():new Date(date+'T12:00').getTime(),type:g('type'),zones:d.getAll('zones'),desc:g('desc'),nouvelleEpoque:!!d.get('epoque')});toast('Intervention notée')}
+  else if(k==='session'){
+    const s={id:uid(),debut:Date.now(),salle:g('salle'),lieu:g('lieu'),temp:num('temp'),hygro:num('hygro'),forme:+g('forme')||3,dejaJoue:num('deja')||0,notes:g('notes')};
+    cfg.cur=s.id;saveCfg();put('sessions',s)}
+  else if(k==='choix'){
+    const src=g('src');T={ancheId:g('anche'),source:src,notes:cfg.notes.map(n=>({...n})),res:[],idx:0,phase:src==='micro'?'live':src==='fichier'?'file':'manual'};
+    render();if(src==='micro')startMic()}
+  else if(k==='manuel'){T.res=['g','m','a'].map(r=>({r,c:+g(r),s:null}));T.phase='eval';render()}
+  else if(k==='eval'){
+    if(!d.get('global'))return toast('Donne au moins une note globale');
+    const s=S.sessions[cfg.cur];if(!s)return toast('Session introuvable');
+    const rang=Object.values(S.mesures).filter(m=>m.sessionId===s.id).length+1;
+    put('mesures',{id:uid(),sessionId:s.id,ancheId:T.ancheId,ts:Date.now(),rang,minutes:Math.round((+s.dejaJoue||0)+(Date.now()-s.debut)/60000),salle:s.salle,temp:s.temp,hygro:s.hygro,forme:s.forme,notes:T.res.filter(Boolean),durete:+g('durete'),efforts:d.getAll('efforts'),timbre:+g('timbre'),richesse:+g('richesse')||null,global:+g('global'),comm:g('comm'),source:T.source});
+    T=null;render();toast('Mesure enregistrée')}
+});
+
+// ---------- stockage en ligne ----------
+if(window.claude&&typeof claude.use==='function'){
+  claude.use('db').then(d=>{
+    if(!d)return;db=d;mode='db';const seen={};
+    for(const c of COLS){
+      db.collection(c).onSnapshot(snap=>{
+        if(snap.metadata&&snap.metadata.fromCache&&!snap.docs.length&&!seen[c])return;
+        const m={};snap.docs.forEach(x=>{const v=x.data();m[x.id||v.id]=v});S[c]=m;saveLocal();
+        if(!seen[c]){seen[c]=true;if(COLS.every(k=>seen[k])&&COLS.every(k=>!Object.keys(S[k]).length)&&COLS.some(k=>Object.keys(localAtStart[k]).length))migrate=true}
+        softRender()},()=>toast('Base en ligne indisponible : données locales'))}
+    render()}).catch(()=>{})}
+
+go();
+}
+</script>
+</body>
+</html>
